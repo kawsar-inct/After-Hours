@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown, ArrowRight, AudioLines, Check, ChevronLeft, ChevronRight, Clock3,
-  Disc3, Heart, Home, ListMusic, LoaderCircle, Maximize2, Menu, Minimize2, Music2, Pause, Play, Plus, Repeat,
+  Disc3, Heart, Home, ListMusic, LoaderCircle, Maximize2, Menu, Minimize2, Music2, PanelLeftClose, PanelLeftOpen, Pause, Play, Plus, Repeat,
   Repeat1, Search, Shuffle, SkipBack, SkipForward, Sparkles, Volume1, Volume2,
   VolumeX, X,
 } from "lucide-react";
@@ -114,6 +114,10 @@ function App() {
   const [knownTracks, setKnownTracks] = useState<Record<string, Track>>({});
   const [searchFocused, setSearchFocused] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try { return localStorage.getItem("afterhours:sidebar-collapsed") === "1"; } catch { return false; }
+  });
+  const toggleSidebar = useCallback(() => setSidebarCollapsed((value) => !value), []);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const registerTracks = useCallback((tracks: Track[]) => {
@@ -209,6 +213,10 @@ function App() {
   }, [knownTracks, player.likedIds, registerTracks, view]);
 
   useEffect(() => {
+    try { localStorage.setItem("afterhours:sidebar-collapsed", sidebarCollapsed ? "1" : "0"); } catch { /* storage unavailable */ }
+  }, [sidebarCollapsed]);
+
+  useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       const isTyping = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target?.isContentEditable;
@@ -224,6 +232,9 @@ function App() {
         player.seek(Math.min(player.duration || Infinity, player.currentTime + 5));
       } else if (event.key.toLowerCase() === "m") {
         player.toggleMute();
+      } else if (event.key === "[") {
+        event.preventDefault();
+        toggleSidebar();
       } else if (event.key === "/" && !isTyping) {
         event.preventDefault();
         searchRef.current?.focus();
@@ -300,8 +311,8 @@ function App() {
   const repeatLabel: Record<RepeatMode, string> = { off: "Repeat off", all: "Repeat all", one: "Repeat one" };
 
   return (
-    <div className="app-shell">
-      <aside className={`sidebar ${mobileNavOpen ? "mobile-open" : ""}`} aria-label="Main navigation">
+    <div className={`app-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
+      <aside id="main-sidebar" className={`sidebar ${mobileNavOpen ? "mobile-open" : ""}`} aria-label="Main navigation">
         <button className="brand" onClick={openHome} aria-label="Afterhours home">
           <span className="brand-mark"><AudioLines size={19} strokeWidth={2.2} /></span>
           <span>afterhours<span className="brand-period">.</span></span>
@@ -326,6 +337,16 @@ function App() {
       <main className="main-content">
         <header className="topbar">
           <button className="mobile-menu icon-button" onClick={() => setMobileNavOpen(true)} aria-label="Open navigation"><Menu size={21} /></button>
+          <button
+            className="sidebar-toggle icon-button"
+            onClick={toggleSidebar}
+            aria-label={sidebarCollapsed ? "Show sidebar" : "Hide sidebar"}
+            aria-controls="main-sidebar"
+            aria-expanded={!sidebarCollapsed}
+            title={sidebarCollapsed ? "Show sidebar ( [ )" : "Hide sidebar ( [ )"}
+          >
+            {sidebarCollapsed ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}
+          </button>
           <div className="history-buttons">
             <button className="round-control" aria-label="Go back" onClick={() => window.history.back()}><ChevronLeft size={19} /></button>
             <button className="round-control" aria-label="Go forward" onClick={() => window.history.forward()}><ChevronRight size={19} /></button>
